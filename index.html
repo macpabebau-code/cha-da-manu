@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chá de Casa Nova da Manu - Farmácia 🎓</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&family=Poppins:wght@600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'farmacia-green': '#0d9488',
+                        'farmacia-light': '#f0fdfa'
+                    },
+                    fontFamily: {
+                        'title': ['"Poppins"', 'sans-serif'],
+                        'body': ['"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .hero-pattern {
+            background-color: #0d9488;
+            background-image: url("https://www.transparenttextures.com/patterns/cubes.png");
+        }
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #0d9488;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="text-gray-800 overflow-hidden">
+
+    <div id="splash-screen">
+        <div class="text-white text-6xl mb-6"><i class="fas fa-graduation-cap"></i></div>
+        <h1 class="font-title text-white text-4xl mb-4 text-center px-4">Chá de Casa Nova da Manu</h1>
+        <button onclick="startExperience()" class="bg-white text-teal-600 font-extrabold py-4 px-10 rounded-full shadow-xl hover:scale-105 transition-transform">
+            ENTRAR NA COMEMORAÇÃO
+        </button>
+    </div>
+
+    <header class="hero-pattern text-white text-center py-16 px-4 shadow-inner">
+        <h1 class="font-title text-5xl md:text-7xl mb-4">Manu em Farmácia</h1>
+        <p class="text-xl max-w-2xl mx-auto opacity-90">Contribua com uma cota para o enxoval da nossa futura farmacêutica!</p>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-12">
+        <div id="gifts-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+    </main>
+
+    <div id="checkout-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/80 backdrop-blur-md px-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 relative">
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-gray-400 hover:text-teal-600"><i class="fas fa-times text-2xl"></i></button>
+            <h3 id="modal-gift-name" class="font-title text-2xl text-teal-800 text-center mb-4"></h3>
+            
+            <div class="bg-teal-50 p-6 rounded-2xl mb-6 text-center border border-teal-100">
+                <span id="modal-total-value" class="text-4xl font-extrabold text-teal-900"></span>
+                <div id="modal-cotas-wrapper" class="mt-4"></div>
+            </div>
+
+            <form onsubmit="handlePayment(event)">
+                <input type="text" id="donor-name" required placeholder="Seu Nome" class="w-full border-2 p-4 rounded-xl mb-4 focus:border-teal-500 outline-none">
+                
+                <div id="pix-area" class="hidden text-center mb-4 bg-gray-50 p-4 rounded-2xl">
+                    <img id="pix-qrcode" src="" class="w-48 h-48 mx-auto mb-4 border-4 border-white shadow-sm">
+                    <input type="text" id="pix-key-display" readonly class="w-full text-xs p-2 text-center bg-white border mb-2" onclick="this.select()">
+                    <button type="button" onclick="copyPix()" class="text-teal-600 font-bold underline">Copiar Código</button>
+                </div>
+
+                <button type="submit" id="btn-action" class="w-full bg-teal-600 text-white font-bold py-4 rounded-xl">GERAR PIX</button>
+                <button type="button" id="btn-confirm" onclick="confirmDonation()" class="hidden w-full bg-emerald-500 text-white font-bold py-4 rounded-xl mt-2">JÁ PAGUEI!</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO GLOBAL
+        const PIX_KEY = "30155369822"; 
+        const PIX_NAME = "Manu Morales";  
+        const PIX_CITY = "BAURU";
+
+        const giftsData = [
+            { id: "item_01", title: "Air Fryer", icon: "fa-fire-burner", quotaValue: 50.00 },
+            { id: "item_02", title: "Micro-ondas", icon: "fa-bolt", quotaValue: 60.00 },
+            { id: "item_03", title: "Jogo de Panelas", icon: "fa-utensils", quotaValue: 40.00 },
+            { id: "item_04", title: "Cama e Banho", icon: "fa-bed", quotaValue: 35.00 },
+            { id: "item_05", title: "Mesa de Estudos", icon: "fa-laptop", quotaValue: 75.00 },
+            { id: "item_06", title: "Kit Farmacêutica", icon: "fa-flask-vial", quotaValue: 30.00 }
+        ];
+
+        let currentGift = null;
+        let selectedQuotas = 1;
+
+        function startExperience() {
+            document.getElementById('splash-screen').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('splash-screen').style.display = 'none';
+                document.body.classList.remove('overflow-hidden');
+            }, 500);
+        }
+
+        function renderGifts() {
+            const container = document.getElementById('gifts-container');
+            container.innerHTML = giftsData.map(gift => `
+                <div class="bg-white rounded-3xl shadow-sm border p-6 text-center group hover:shadow-lg transition">
+                    <div class="h-24 flex items-center justify-center mb-4 bg-teal-50 rounded-2xl">
+                        <i class="fas ${gift.icon} text-4xl text-teal-600"></i>
+                    </div>
+                    <h3 class="font-bold text-xl mb-1">${gift.title}</h3>
+                    <p class="text-teal-600 font-bold mb-4 italic">Cota: R$ ${gift.quotaValue.toFixed(2)}</p>
+                    <button onclick="openCheckout('${gift.id}')" class="w-full bg-gray-900 text-white py-3 rounded-xl hover:bg-teal-700 transition">Presentear</button>
+                </div>
+            `).join('');
+        }
+
+        window.openCheckout = function(giftId) {
+            currentGift = giftsData.find(g => g.id === giftId);
+            document.getElementById('modal-gift-name').innerText = currentGift.title;
+            document.getElementById('pix-area').classList.add('hidden');
+            document.getElementById('btn-action').classList.remove('hidden');
+            document.getElementById('btn-confirm').classList.add('hidden');
+            
+            document.getElementById('modal-cotas-wrapper').innerHTML = `
+                <label class="text-xs font-bold mr-2 text-gray-400">COTAS:</label>
+                <select id="quota-selector" class="border rounded p-1" onchange="updateTotal(this.value)">
+                    ${[1,2,3,4,5].map(n => `<option value="${n}">${n}</option>`).join('')}
+                </select>`;
+            
+            updateTotal(1);
+            document.getElementById('checkout-modal').classList.remove('hidden');
+        };
+
+        window.updateTotal = function(qtd) {
+            selectedQuotas = parseInt(qtd);
+            const total = selectedQuotas * currentGift.quotaValue;
+            document.getElementById('modal-total-value').innerText = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        };
+
+        window.closeModal = () => document.getElementById('checkout-modal').classList.add('hidden');
+
+        window.handlePayment = (e) => {
+            e.preventDefault();
+            const total = (selectedQuotas * currentGift.quotaValue).toFixed(2);
+            const payload = generatePix(PIX_KEY, PIX_NAME, PIX_CITY, total, "CHAMANU");
+            
+            document.getElementById('pix-area').classList.remove('hidden');
+            document.getElementById('btn-action').classList.add('hidden');
+            document.getElementById('btn-confirm').classList.remove('hidden');
+            document.getElementById('pix-key-display').value = payload;
+            document.getElementById('pix-qrcode').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payload)}`;
+        };
+
+        window.copyPix = () => {
+            const input = document.getElementById("pix-key-display");
+            input.select();
+            document.execCommand("copy");
+            alert("Copiado!");
+        };
+
+        window.confirmDonation = () => {
+            alert("Obrigado! Assim que o Pix for confirmado, seu nome aparecerá no mural!");
+            closeModal();
+        };
+
+        function generatePix(key, name, city, amount, txid) {
+            const normalize = (str) => str.normalize('NFD').replace(/[\u0300-\u036f]/g, "");
+            const format = (id, val) => id + val.length.toString().padStart(2, '0') + val;
+            let p = "000201";
+            const merchantInfo = format("00", "br.gov.bcb.pix") + format("01", key);
+            p += format("26", merchantInfo);
+            p += format("52", "0000"); p += format("53", "986"); p += format("54", amount);
+            p += format("58", "BR"); p += format("59", normalize(name).substring(0, 25));
+            p += format("60", normalize(city).substring(0, 15));
+            p += format("62", format("05", txid)); p += "6304";
+            
+            const poly = 0x1021; let crc = 0xFFFF;
+            for (let i = 0; i < p.length; i++) {
+                crc ^= (p.charCodeAt(i) << 8);
+                for (let j = 0; j < 8; j++) {
+                    if ((crc & 0x8000) !== 0) crc = ((crc << 1) ^ poly) & 0xFFFF;
+                    else crc = (crc << 1) & 0xFFFF;
+                }
+            }
+            return p + (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+        }
+
+        renderGifts();
+    </script>
+</body>
+</html>
